@@ -1,0 +1,7 @@
+{
+  "name": "churn",
+  "version": "1.1.0",
+  "metrics": {"accuracy": 0.931, "f1": 0.884, "auc": 0.962},
+  "artifact_uri": "s3://models/churn/1.1.0/model.pkl",
+  "params": {"trees": 400, "max_depth": 6, "learning_rate": 0.05}
+}

@@ -3,6 +3,8 @@
 Data-drift detection and a model promotion gate in pure Python
 (standard library only, no runtime dependencies).
 
+## Problem
+
 Most promotion pipelines check offline accuracy and ship. That misses
 the failure that actually hurts in production: the live distribution
 has moved away from the training distribution, so a model that scored
@@ -11,7 +13,7 @@ checks in one place — a candidate model is promoted only if its
 metrics clear the bar, it beats the current champion, and the current
 data has not drifted critically from the reference data.
 
-## What it does
+### What it does
 
 - **Drift detection** per feature: Population Stability Index (PSI)
   with reference-quantile bins for numeric columns, category-share PSI
@@ -73,7 +75,7 @@ loading and type inference), `api.py` (stdlib HTTP), `cli.py`.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
 [docs/FAILURE_MODES.md](docs/FAILURE_MODES.md).
 
-## Design choices and trade-offs
+## Trade-offs
 
 - **Reference-anchored PSI bins.** Bins come from reference quantiles,
   so PSI measures movement away from the training distribution. Equal
@@ -96,7 +98,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
   directly, which keeps the gate runnable in any CI image. The cost
   is speed: this is a batch check, not a streaming monitor.
 
-## Failure modes worth knowing
+## Failure modes
 
 - Small samples make PSI noisy; below a few hundred rows per feature,
   treat warnings as hints. Empty bins are floored at 1e-4 so PSI stays
@@ -110,20 +112,28 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
   put) is invisible to input drift checks. Pair this with outcome
   monitoring once labels arrive.
 
-## Measured results
+## Benchmarks (measured)
 
-From `scripts/benchmark.py` on this machine (synthetic Gaussian data,
-20 features x 20,000 rows, 3 features shifted by 1 sigma):
+From `scripts/benchmark.py`, measured 21 December 2026 on the development
+machine, Python 3.12 (synthetic Gaussian data, 20 features x 20,000
+rows, 3 features shifted by 1 sigma):
 
-- Drift detection: 1.89 s for 400,000 cells (~211,000 cells/second)
-- Gate evaluation: ~0.11 ms per decision
+- Drift detection: 1.89 s for 400,000 cells (212,020 cells/second)
+- Gate evaluation: ~0.12 ms per decision
 - The 3 shifted features were flagged critical (max PSI 0.947),
   the other 17 stayed stable, and the gate correctly refused
   promotion despite accuracy 0.93
 
-Tests: 29 passed (`python -m pytest tests -q`), covering PSI/KS/JS
-known cases, gate rules, registry persistence and promotion,
-CLI exit codes, and the HTTP API over a real socket.
+Tests: 37 passed (`python -m pytest tests -q`), covering PSI/KS/JS
+known cases, gate rules and gate-configuration validation, registry
+persistence and promotion, malformed CSV handling, CLI exit codes,
+and the HTTP API over a real socket.
+
+## Configuration
+
+No environment variables are read and there is no `.env` file to
+create. Thresholds are `GateConfig`/`DriftConfig` values or CLI
+flags, so a CI run records exactly which limits it enforced.
 
 ## Layout
 

@@ -9,6 +9,7 @@ instead of a bare "no".
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass, field
 from typing import Any, Mapping, Optional, Union
 
@@ -30,12 +31,23 @@ class GateConfig:
     min_ks_p_value: Optional[float] = None
 
     def __post_init__(self) -> None:
-        if self.max_psi <= 0:
-            raise ValueError("max_psi must be positive")
+        # A gate configured with nonsense limits must fail at startup,
+        # not silently pass or block every promotion later. NaN limits
+        # are rejected too: every comparison against NaN is False,
+        # which would quietly disable the check it belongs to.
+        if not math.isfinite(self.max_psi) or self.max_psi <= 0:
+            raise ValueError("max_psi must be a positive finite number")
         if self.max_critical_features < 0:
             raise ValueError("max_critical_features must be >= 0")
         if not 0 <= self.max_missing_rate_delta <= 1:
             raise ValueError("max_missing_rate_delta must be in [0, 1]")
+        if not math.isfinite(self.champion_margin) or self.champion_margin < 0:
+            raise ValueError("champion_margin must be a finite number >= 0")
+        if self.min_ks_p_value is not None and not 0 <= self.min_ks_p_value <= 1:
+            raise ValueError("min_ks_p_value must be in [0, 1]")
+        for metric, floor in self.min_metrics.items():
+            if not math.isfinite(floor):
+                raise ValueError(f"min_metrics[{metric!r}] must be finite")
 
 
 @dataclass

@@ -34,8 +34,14 @@ def read_csv_columns(path: Union[str, Path]) -> dict[str, list[Any]]:
         reader = csv.DictReader(handle)
         if not reader.fieldnames:
             raise ValueError(f"{path} has no header row")
+        if len(set(reader.fieldnames)) != len(reader.fieldnames):
+            # DictReader would silently merge duplicate columns, and
+            # drift would then be measured on half the data.
+            raise ValueError(f"{path} has duplicate column names")
         columns: dict[str, list[str]] = {name: [] for name in reader.fieldnames}
         for row in reader:
+            if None in row:
+                raise ValueError(f"{path} has a row with more fields than the header")
             for name in reader.fieldnames:
                 columns[name].append(row.get(name) or "")
     if not any(columns.values()):

@@ -1,5 +1,7 @@
 # MLOps Drift Gate
 
+[![CI](https://github.com/madicherla-kanthi-kiran/mlops-drift-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/madicherla-kanthi-kiran/mlops-drift-gate/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Data-drift detection and a model promotion gate in pure Python
 (standard library only, no runtime dependencies).
 
@@ -56,6 +58,17 @@ On the bundled examples (400 rows, 5 features) the drift report is
 `stable` with max PSI 0.083, and the promotion above passes.
 
 ## Architecture
+
+```mermaid
+flowchart LR
+    Ref[Reference CSV] --> Drift[Drift: PSI / KS / JS / missing-rate]
+    Cur[Current CSV] --> Drift
+    Drift --> Gate{Promotion gate}
+    Cand[Candidate metrics] --> Gate
+    Champ[Champion metrics] --> Gate
+    Gate -->|pass only| Registry[(registry.json)]
+    Gate --> Report[report.json]
+```
 
 ```
 reference CSV ─┐

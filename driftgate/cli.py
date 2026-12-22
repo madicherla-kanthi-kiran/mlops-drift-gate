@@ -17,6 +17,7 @@ from .drift import DriftConfig, detect_drift
 from .gate import GateConfig, evaluate_gate
 from .registry import ModelRegistry, RegistryError
 from .report import build_evaluation_report, write_report
+from .schema import SchemaConfig, check_schema_drift
 
 
 def _parse_key_values(pairs: Optional[list[str]], what: str) -> dict[str, float]:
@@ -58,6 +59,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--reference", required=True)
     p.add_argument("--current", required=True)
     p.add_argument("--bins", type=int, default=10)
+    p.add_argument("--out", help="write the JSON report here")
+
+    p = sub.add_parser("schema", help="check structural (schema) drift")
+    p.add_argument("--reference", required=True)
+    p.add_argument("--current", required=True)
+    p.add_argument("--max-unseen-rate", type=float, default=0.05)
+    p.add_argument("--max-out-of-range-rate", type=float, default=0.05)
+    p.add_argument("--extra-columns-critical", action="store_true")
     p.add_argument("--out", help="write the JSON report here")
 
     p = sub.add_parser("register", help="register a model version")
@@ -112,6 +121,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 write_report(payload, args.out)
             print(json.dumps(payload, indent=2))
             return 0 if report.severity != "critical" else 2
+
+        if args.command == "schema":
+            report = check_schema_drift(
+                read_csv_columns(args.reference),
+                read_csv_columns(args.current),
+                SchemaConfig(
+                    max_unseen_category_rate=args.max_unseen_rate,
+                    max_out_of_range_rate=args.max_out_of_range_rate,
+                    extra_columns_critical=args.extra_columns_critical,
+                ),
+            )
+            payload = report.to_dict()
+            if args.out:
+                write_report(payload, args.out)
+            print(json.dumps(payload, indent=2))
+            return 0 if report.passed else 2
 
         if args.command == "register":
             metrics = _parse_key_values(args.metric, "metric")
